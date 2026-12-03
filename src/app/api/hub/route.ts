@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { resolveConfig } from "@/config/runtime";
 import { aiEnvFromProcess, handleAsk, type ChatTurn } from "@/lib/ai/ask";
 import { serviceClient, SupabaseBotData } from "@/lib/bot/data";
-import { hubAuthorized, hubCommand, hubEnvFromProcess, hubSummary, type HubCommandInput } from "@/lib/hub";
+import { hubAuthorized, hubCommand, hubEnvFromProcess, hubStats, hubSummary, type HubCommandInput } from "@/lib/hub";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +10,8 @@ export const maxDuration = 60;
 
 /**
  * The bot hub's line to James (see src/lib/hub.ts). GET: the training
- * summary for the hub's Fitness card. POST {question, history}: ask James,
+ * summary for the hub's Fitness card; GET ?format=json adds the same facts
+ * as numbers (hubStats). POST {question, history}: ask James,
  * with the same prompt, caps and usage tracking as the in-app chat.
  * POST {command, options} or {component, values}: the Discord bot's
  * training commands (log with Confirm, undo, done, today...) for the
@@ -28,6 +29,13 @@ export async function GET(req: NextRequest) {
   if (fail) return fail;
   try {
     const cfg = resolveConfig();
+    if (req.nextUrl.searchParams.get("format") === "json") {
+      // The same facts as numbers, for the hub's own screens.
+      const data = new SupabaseBotData(serviceClient, cfg);
+      const [stats, s] = await Promise.all([hubStats(data, cfg, env, new Date()), hubSummary(data, cfg, env, new Date())]);
+      if (!stats || !s) return NextResponse.json({ error: "HUB_USER_ID doesn't match an account" }, { status: 404 });
+      return NextResponse.json({ ...s, stats });
+    }
     const s = await hubSummary(new SupabaseBotData(serviceClient, cfg), cfg, env, new Date());
     if (!s) return NextResponse.json({ error: "HUB_USER_ID doesn't match an account" }, { status: 404 });
     return NextResponse.json(s);

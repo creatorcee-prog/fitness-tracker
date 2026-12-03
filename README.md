@@ -141,6 +141,7 @@ Setup:
 James also works inside the bot hub (`creatorcee-prog/dashboard-app`): its dashboard shows his training summary and can chat with him. One account only, normally yours.
 
 - **`GET /api/hub`**: the training summary James reads before answering (the same server-built facts as `/ask`, about 600 tokens), for the hub's Fitness card.
+- **`GET /api/hub?format=json`**: the same summary plus `stats`, the same facts as numbers (`hubStats` in `src/lib/hub.ts`): today's split day and plan, a workout in progress, sessions this week against the target, the weekly streak, per-lift best est. 1RM over 8 weeks with the change from the 8 weeks before, goals with progress and projection, bodyweight, and today's calories and protein against targets. Theta's Health page reads it.
 - **`POST /api/hub`** `{question, history}`: ask James. Same prompt, caps and usage tracking as the in-app chat. Proposed changes can't be applied from the hub, so it only gets a count and points you to the app.
 - **`POST /api/hub`** `{command, options}` / `{component, values}`: the Discord bot's training commands for the linked account (`log`, `undo`, `done`, `skip`, `today`, `lift`, `streak`, `goal`, `bodyweight`, `plates`, `rest`, `help`), run by the same handlers as Discord (`src/lib/hub.ts`). The reply's buttons (Confirm, which lift, Same again, Undo) come back as ids the hub shows as its own buttons; pressing one sends `{component}`. Nothing social or Discord-posting is allowed.
 - **Auth:** `Authorization: Bearer <HUB_SECRET>`. Off (503) until both settings below are set.

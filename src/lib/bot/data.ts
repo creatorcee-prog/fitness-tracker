@@ -73,6 +73,8 @@ export interface BotData {
   listGoals(uid: string): Promise<GoalRow[]>;
   /** Bodyweight entries (kg), oldest first. */
   listBodyweight(uid: string): Promise<{ date: string; weightKg: number }[]>;
+  /** Calories and protein logged on one local date, with the user's targets (for the hub's stats). */
+  nutritionOn?(uid: string, date: string): Promise<{ calories: number; proteinG: number | null; calorieTarget: number | null; proteinTarget: number | null; entries: number }>;
   /** Leaderboard (% gain) for this user and opted-in friends; null if they haven't opted in. */
   leaderboard(uid: string, now: Date): Promise<import("@/lib/domain/leaderboard").LeaderboardRow[] | null>;
   setLeaderboard(uid: string, on: boolean): Promise<void>;
@@ -153,6 +155,19 @@ export class SupabaseBotData implements BotData {
 
   async listGoals(uid: string): Promise<GoalRow[]> {
     return check(await this.sb.from("goals").select("*").eq("user_id", uid).order("created_at"), "listGoals").map(toGoal);
+  }
+
+  async nutritionOn(uid: string, date: string) {
+    const rows = check(await this.sb.from("nutrition_entries").select("calories, protein_g").eq("user_id", uid).eq("date", date), "nutritionOn") as Row[];
+    const me = check(await this.sb.from("users").select("calorie_target, protein_target").eq("id", uid).maybeSingle(), "nutritionOn/targets") as Row | null;
+    const protein = rows.filter((r) => r.protein_g != null);
+    return {
+      calories: rows.reduce((t, r) => t + Number(r.calories), 0),
+      proteinG: protein.length ? protein.reduce((t, r) => t + Number(r.protein_g), 0) : null,
+      calorieTarget: me?.calorie_target ?? null,
+      proteinTarget: me?.protein_target ?? null,
+      entries: rows.length,
+    };
   }
 
   async listBodyweight(uid: string) {
